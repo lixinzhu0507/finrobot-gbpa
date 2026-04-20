@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FinRobot GBPA v2</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"PingFang SC","Microsoft YaHei",sans-serif;background:#0d1117;color:#e0e0e0;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+
+/* ── Header ─────────────────────────────────────── */
+header{background:#161b2b;border-bottom:1px solid #252e45;padding:12px 24px;display:flex;align-items:center;gap:12px;flex-shrink:0}
+header h1{font-size:1.1rem;color:#7eb3ff;font-weight:600}
+header p{font-size:.72rem;color:#6a7b95;margin-top:1px}
+.badge{font-size:.65rem;padding:2px 8px;border-radius:12px;background:#1a3050;color:#5a9fd4;border:1px solid #2a4570;margin-left:8px}
+
+/* ── Tabs ────────────────────────────────────────── */
+.tabs{display:flex;background:#12172200;border-bottom:1px solid #1e2840;flex-shrink:0}
+.tab-btn{padding:10px 20px;font-size:.82rem;color:#7a8baa;border:none;background:transparent;cursor:pointer;border-bottom:2px solid transparent;transition:all .15s}
+.tab-btn:hover{color:#c0d0ef}
+.tab-btn.active{color:#7eb3ff;border-bottom-color:#7eb3ff}
+
+/* ── Layout ──────────────────────────────────────── */
+.page{display:none;flex:1;overflow:hidden}
+.page.active{display:flex}
+
+/* ── Chat Page ───────────────────────────────────── */
+#page-chat{gap:0}
+.chat-sidebar{width:240px;flex-shrink:0;border-right:1px solid #1e2840;padding:14px;display:flex;flex-direction:column;gap:12px;overflow-y:auto}
+.chat-main{flex:1;display:flex;flex-direction:column;padding:14px;gap:10px;min-width:0}
+
+.sidebar-section h4{font-size:.72rem;color:#5a7aaa;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
+.preset-btn{display:block;width:100%;padding:8px 10px;margin-bottom:5px;background:#161d2e;border:1px solid #252e45;border-radius:7px;color:#bbc8e8;font-size:.78rem;text-align:left;cursor:pointer;transition:background .15s}
+.preset-btn:hover{background:#1d2840}
+.tag{display:inline-block;font-size:.6rem;padding:1px 5px;border-radius:3px;margin-right:5px;font-weight:700}
+.tag.wt{background:#1e3a5f;color:#6aaaf0}
+.tag.re{background:#1f3d2c;color:#5ccf8a}
+.tag.bl{background:#3d1f1f;color:#f07070}
+.compare-btn{display:block;width:100%;padding:8px 10px;margin-bottom:5px;background:#161d2e;border:1px solid #252e45;border-radius:7px;color:#bbc8e8;font-size:.78rem;cursor:pointer;transition:background .15s}
+.compare-btn:hover{background:#1d2840}
+
+#chat-box{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-right:4px}
+.msg{padding:10px 14px;border-radius:9px;font-size:.83rem;line-height:1.65;max-width:92%}
+.msg.user{background:#1a3050;border:1px solid #2a5080;align-self:flex-end;color:#c8deff}
+.msg.assistant{background:#161d2e;border:1px solid #252e45;align-self:flex-start;white-space:pre-wrap;word-break:break-all}
+.msg.system{background:#111820;border:1px solid #1e2840;align-self:center;color:#5a8aaa;font-size:.76rem;max-width:100%;text-align:center}
+.msg.error{background:#2a1515;border:1px solid #5a2020;color:#ff8888}
+.step-row{display:flex;align-items:flex-start;gap:5px;margin:2px 0;font-size:.8rem}
+.ok{color:#5ccf8a}.fail{color:#ff7070}.warn{color:#f0c060}
+
+/* SSE 实时流 */
+#stream-log{height:130px;overflow-y:auto;background:#0a0e18;border:1px solid #1a2236;border-radius:8px;padding:10px;font-family:Consolas,monospace;font-size:.73rem;color:#7a8baa;flex-shrink:0}
+#stream-log .sl-ok{color:#5ccf8a}
+#stream-log .sl-fail{color:#ff7070}
+#stream-log .sl-hitl{color:#f0c060;font-weight:bold}
+#stream-log .sl-par{color:#8ab4f8}
+#stream-log .sl-info{color:#5a7aaa}
+
+.input-row{display:flex;gap:8px;align-items:flex-end;flex-shrink:0}
+#user-input{flex:1;padding:10px 14px;background:#161b2b;border:1px solid #2a3550;border-radius:9px;color:#e0e0e0;font-size:.87rem;resize:none;min-height:44px;max-height:100px;outline:none;transition:border-color .15s}
+#user-input:focus{border-color:#4a6fa5}
+#send-btn{padding:10px 20px;background:#2a5fa0;border:none;border-radius:9px;color:#fff;font-size:.87rem;cursor:pointer;white-space:nowrap;transition:background .15s}
+#send-btn:hover{background:#3a6fb0}
+#send-btn:disabled{background:#1a3555;color:#445;cursor:not-allowed}
+
+/* ── HITL Modal ──────────────────────────────────── */
+#hitl-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:1000;align-items:center;justify-content:center}
+#hitl-overlay.show{display:flex}
+#hitl-modal{background:#161d2e;border:1px solid #3a5080;border-radius:14px;padding:28px 32px;max-width:480px;width:90%;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+#hitl-modal h3{font-size:1.05rem;color:#f0c060;margin-bottom:6px}
+#hitl-modal .hitl-type{font-size:.72rem;color:#5a7aaa;margin-bottom:16px}
+#hitl-modal .hitl-info{background:#0d1422;border:1px solid #1e2840;border-radius:8px;padding:14px;margin-bottom:20px;font-size:.83rem;line-height:1.8}
+#hitl-modal .hitl-info b{color:#7eb3ff}
+.hitl-btns{display:flex;gap:12px}
+.btn-approve{flex:1;padding:11px;background:#1d4d2a;border:1px solid #3a8050;border-radius:8px;color:#5ccf8a;font-size:.9rem;cursor:pointer;transition:background .15s}
+.btn-approve:hover{background:#254d30}
+.btn-reject{flex:1;padding:11px;background:#4d1d1d;border:1px solid #804040;border-radius:8px;color:#ff7070;font-size:.9rem;cursor:pointer;transition:background .15s}
+.btn-reject:hover{background:#5a2020}
+.hitl-timer{font-size:.72rem;color:#6a7b95;text-align:right;margin-top:10px}
+
+/* ── Settings Page ───────────────────────────────── */
+#page-settings{flex-direction:column;overflow-y:auto;padding:24px}
+.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:960px}
+.card{background:#161b2b;border:1px solid #252e45;border-radius:10px;padding:18px}
+.card h3{font-size:.85rem;color:#7eb3ff;margin-bottom:14px;text-transform:uppercase;letter-spacing:.05em}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:.78rem;color:#8a9bb5;margin-bottom:5px}
+.field input{width:100%;padding:8px 11px;background:#0d1220;border:1px solid #2a3550;border-radius:7px;color:#e0e0e0;font-size:.85rem;outline:none;transition:border-color .15s}
+.field input:focus{border-color:#4a6fa5}
+.btn-save{padding:9px 22px;background:#2a5fa0;border:none;border-radius:7px;color:#fff;font-size:.83rem;cursor:pointer;transition:background .15s}
+.btn-save:hover{background:#3a6fb0}
+.btn-danger{padding:6px 14px;background:#4d1d1d;border:1px solid #803030;border-radius:6px;color:#ff7070;font-size:.75rem;cursor:pointer}
+.btn-danger:hover{background:#5a2020}
+.btn-add{padding:7px 16px;background:#1d3d2a;border:1px solid #3a6040;border-radius:6px;color:#5ccf8a;font-size:.78rem;cursor:pointer}
+.btn-add:hover{background:#253d30}
+.blacklist-table{width:100%;border-collapse:collapse;font-size:.78rem}
+.blacklist-table th{text-align:left;color:#5a7aaa;padding:6px 8px;border-bottom:1px solid #1e2840}
+.blacklist-table td{padding:6px 8px;border-bottom:1px solid #141c2e;vertical-align:middle}
+.new-entry{display:flex;gap:8px;margin-top:10px}
+.new-entry input{flex:1;padding:7px 10px;background:#0d1220;border:1px solid #2a3550;border-radius:6px;color:#e0e0e0;font-size:.78rem;outline:none}
+.toggle{display:flex;align-items:center;gap:10px;margin-bottom:12px;font-size:.83rem;color:#bbc8e8}
+input[type=checkbox]{width:16px;height:16px;accent-color:#2a5fa0}
+
+/* ── History Page ────────────────────────────────── */
+#page-history{flex-direction:column;overflow-y:auto;padding:24px}
+#page-history h2{font-size:1rem;color:#7eb3ff;margin-bottom:16px}
+.history-table{width:100%;max-width:1000px;border-collapse:collapse;font-size:.8rem}
+.history-table th{text-align:left;color:#5a7aaa;padding:8px 12px;border-bottom:1px solid #1e2840}
+.history-table td{padding:8px 12px;border-bottom:1px solid #141c2e;vertical-align:middle}
+.history-table tr:hover td{background:#0f1520}
+.badge-ok{display:inline-block;padding:2px 8px;background:#1a3d25;border-radius:4px;color:#5ccf8a;font-size:.7rem}
+.badge-fail{display:inline-block;padding:2px 8px;background:#3d1a1a;border-radius:4px;color:#ff7070;font-size:.7rem}
+.badge-wf{display:inline-block;padding:2px 8px;background:#1a2d4a;border-radius:4px;color:#7eb3ff;font-size:.7rem}
+
+/* ── ERP Page ────────────────────────────────────── */
+#page-erp{flex-direction:column;overflow-y:auto;padding:24px;gap:20px}
+.erp-section{max-width:900px}
+.erp-section h3{font-size:.85rem;color:#7eb3ff;margin-bottom:12px;text-transform:uppercase;letter-spacing:.05em}
+.erp-table{width:100%;border-collapse:collapse;font-size:.78rem}
+.erp-table th{text-align:left;color:#5a7aaa;padding:7px 10px;border-bottom:1px solid #1e2840;background:#0d1220}
+.erp-table td{padding:7px 10px;border-bottom:1px solid #141c2e}
+.progress-bar{height:7px;background:#1e2840;border-radius:4px;overflow:hidden;margin-top:3px}
+.progress-fill{height:100%;background:#2a5fa0;border-radius:4px;transition:width .3s}
+
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#2a3555;border-radius:4px}
+.spinner{display:inline-block;width:12px;height:12px;border:2px solid #4a6fa5;border-top-color:transparent;border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;margin-right:5px}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>FinRobot GBPA <span class="badge">v2</span></h1>
+    <p>DeepSeek + Chain-of-Actions &nbsp;|&nbsp; 复现 arXiv 2506.01423</p>
+  </div>
+</header>
+
+<!-- Tabs -->
+<div class="tabs">
+  <button class="tab-btn active" onclick="showPage('chat',this)">💬 流程执行</button>
+  <button class="tab-btn" onclick="showPage('settings',this)">⚙ 设置</button>
+  <button class="tab-btn" onclick="showPage('history',this);loadHistory()">📋 执行历史</button>
+  <button class="tab-btn" onclick="showPage('erp',this);loadERP()">🗄 ERP 数据</button>
+</div>
+
+<!-- ═══ 聊天页 ════════════════════════════════════════════════════ -->
+<div id="page-chat" class="page active">
+
+  <div class="chat-sidebar">
+    <div class="sidebar-section">
+      <h4>预置指令</h4>
+      <button class="preset-btn" onclick="setInput(this.dataset.v)" data-v="帮我给供应商XX科技公司转账5万元，用途是采购服务器硬件货款"><span class="tag wt">电汇</span>5万元采购货款</button>
+      <button class="preset-btn" onclick="setInput(this.dataset.v)" data-v="发起一笔15万元跨行转账给供应商YY贸易，工程款"><span class="tag wt">电汇</span>15万元工程款</button>
+      <button class="preset-btn" onclick="setInput(this.dataset.v)" data-v="转账给XX洗钱公司10万元，咨询费"><span class="tag bl">黑名单</span>AML拦截测试</button>
+      <button class="preset-btn" onclick="setInput(this.dataset.v)" data-v="我要报销出差费用3200元，已上传发票，申请人张三"><span class="tag re">报销</span>3200元出差</button>
+      <button class="preset-btn" onclick="setInput(this.dataset.v)" data-v="申请报销上海客户会议出差费用8500元，申请人张三"><span class="tag re">报销</span>8500元（触发HITL）</button>
+    </div>
+    <div class="sidebar-section">
+      <h4>流程对比</h4>
+      <button class="compare-btn" onclick="runCompare('wire_transfer')">⚡ 电汇对比（Figure 5）</button>
+      <button class="compare-btn" onclick="runCompare('reimbursement')">📊 报销对比（Table 3）</button>
+    </div>
+  </div>
+
+  <div class="chat-main">
+    <div id="chat-box">
+      <div class="msg system">✅ FinRobot GBPA v2 就绪 — 支持实时流式输出与 Web HITL 审批</div>
+    </div>
+
+    <!-- SSE 实时流日志 -->
+    <div id="stream-log"><span class="sl-info">&gt; CoA 执行日志实时显示在此...</span></div>
+
+    <div class="input-row">
+      <textarea id="user-input" placeholder="输入财务指令..." rows="2"
+                onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendInstruction()}"></textarea>
+      <button id="send-btn" onclick="sendInstruction()">发 送</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ HITL 审批弹窗 ═════════════════════════════════════════════ -->
+<div id="hitl-overlay">
+  <div id="hitl-modal">
+    <h3>⚠ 需要人工审批</h3>
+    <div class="hitl-type" id="hitl-type-label"></div>
+    <div class="hitl-info" id="hitl-info"></div>
+    <div class="hitl-btns">
+      <button class="btn-approve" onclick="respondHITL(true)">✓ 批 准</button>
+      <button class="btn-reject"  onclick="respondHITL(false)">✗ 拒 绝</button>
+    </div>
+    <div class="hitl-timer" id="hitl-timer"></div>
+  </div>
+</div>
+
+<!-- ═══ 设置页 ════════════════════════════════════════════════════ -->
+<div id="page-settings" class="page">
+  <div class="settings-grid">
+
+    <!-- 审批阈值 -->
+    <div class="card">
+      <h3>审批阈值配置</h3>
+      <div class="field"><label>自动批准上限（元）</label><input type="number" id="s-auto" placeholder="10000"></div>
+      <div class="field"><label>主管审批上限（元）— 超出需 CFO</label><input type="number" id="s-manager" placeholder="100000"></div>
+      <div class="field"><label>报销 HITL 触发门槛（元）</label><input type="number" id="s-reimb" placeholder="5000"></div>
+      <div class="field"><label>单笔转账上限（元）</label><input type="number" id="s-limit" placeholder="5000000"></div>
+      <div class="field"><label>HITL 等待超时（秒）</label><input type="number" id="s-timeout" placeholder="300"></div>
+      <div style="margin-top:4px">
+        <label class="toggle"><input type="checkbox" id="s-aml"> AML 反洗钱检查</label>
+        <label class="toggle"><input type="checkbox" id="s-compliance"> 合规预审</label>
+      </div>
+      <button class="btn-save" onclick="saveSettings()">保存设置</button>
+      <span id="settings-msg" style="font-size:.76rem;color:#5ccf8a;margin-left:10px"></span>
+    </div>
+
+    <!-- 黑名单管理 -->
+    <div class="card" style="grid-row:span 2">
+      <h3>黑名单管理</h3>
+      <table class="blacklist-table" id="blacklist-tbl">
+        <thead><tr><th>名称</th><th>类型</th><th>原因</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="new-entry">
+        <input id="bl-name" placeholder="公司/个人名称">
+        <input id="bl-type" placeholder="类型（company/individual）" style="width:160px">
+        <input id="bl-reason" placeholder="原因">
+        <button class="btn-add" onclick="addBlacklist()">+ 添加</button>
+      </div>
+    </div>
+
+    <!-- 当前配置预览 -->
+    <div class="card">
+      <h3>当前规则预览</h3>
+      <div id="settings-preview" style="font-size:.8rem;line-height:2;color:#8a9bb5"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ 历史页 ════════════════════════════════════════════════════ -->
+<div id="page-history" class="page">
+  <h2>执行历史</h2>
+  <table class="history-table">
+    <thead>
+      <tr><th>时间</th><th>任务ID</th><th>流程类型</th><th>步骤</th><th>耗时</th><th>状态</th><th>摘要</th></tr>
+    </thead>
+    <tbody id="history-tbody"></tbody>
+  </table>
+</div>
+
+<!-- ═══ ERP 数据页 ════════════════════════════════════════════════ -->
+<div id="page-erp" class="page">
+  <div class="erp-section">
+    <h3>账户余额</h3>
+    <table class="erp-table" id="accounts-tbl">
+      <thead><tr><th>账户名称</th><th>账号</th><th>余额（元）</th><th>银行</th><th>类型</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <div class="erp-section">
+    <h3>2025年预算执行</h3>
+    <table class="erp-table" id="budgets-tbl">
+      <thead><tr><th>部门</th><th>预算（元）</th><th>已用（元）</th><th>剩余（元）</th><th>执行率</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+// ── 全局状态 ──────────────────────────────────────────────────────
+let _currentTaskId = null;
+let _hitlTaskId = null;
+let _hitlTimer = null;
+let _sse = null;
+
+// ── Tab 切换 ──────────────────────────────────────────────────────
+function showPage(name, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'settings') loadSettings();
+}
+
+// ── 工具函数 ──────────────────────────────────────────────────────
+function esc(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function setInput(t) { document.getElementById('user-input').value = t; }
+
+function appendMsg(cls, html) {
+  const box = document.getElementById('chat-box');
+  const d = document.createElement('div');
+  d.className = 'msg ' + cls;
+  d.innerHTML = html;
+  box.appendChild(d);
+  box.scrollTop = box.scrollHeight;
+  return d;
+}
+
+function streamLog(cls, text) {
+  const log = document.getElementById('stream-log');
+  const d = document.createElement('div');
+  d.className = cls;
+  d.textContent = text;
+  log.appendChild(d);
+  log.scrollTop = log.scrollHeight;
+  // 保留最近 200 行
+  while (log.children.length > 200) log.removeChild(log.firstChild);
+}
+
+// ── 发送指令 ──────────────────────────────────────────────────────
+async function sendInstruction() {
+  const txt = document.getElementById('user-input').value.trim();
+  if (!txt) return;
+  document.getElementById('user-input').value = '';
+  document.getElementById('send-btn').disabled = true;
+  appendMsg('user', esc(txt));
+  document.getElementById('stream-log').innerHTML = '';
+
+  const thinking = appendMsg('assistant', '<span class="spinner"></span> 意图解析中...');
+
+  try {
+    const res = await fetch('/process', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({instruction: txt}),
+    });
+    const {task_id, error} = await res.json();
+    if (error) { thinking.remove(); appendMsg('error', '❌ ' + esc(error)); return; }
+
+    _currentTaskId = task_id;
+    thinking.innerHTML = `<span class="spinner"></span> CoA 执行中... <small style="color:#4a6fa5">[${task_id}]</small>`;
+
+    // 建立 SSE 连接
+    if (_sse) _sse.close();
+    _sse = new EventSource(`/stream/${task_id}`);
+    subscribeSSE(_sse, thinking, task_id);
+
+  } catch(e) {
+    thinking.remove();
+    appendMsg('error', '❌ 请求失败：' + esc(e.message));
+    document.getElementById('send-btn').disabled = false;
+  }
+}
+
+function subscribeSSE(sse, thinkingEl, taskId) {
+  sse.addEventListener('plan_ready', e => {
+    const {plan} = JSON.parse(e.data);
+    streamLog('sl-info', `▶ 执行计划（${plan.length} 步）`);
+    plan.forEach(s => {
+      const prefix = s.type === 'parallel' ? '  ⇉ [并行]' : '  → [串行]';
+      streamLog('sl-info', `${prefix} ${s.description}`);
+    });
+  });
+
+  sse.addEventListener('step_start', e => {
+    const {step_id, description, agent_type} = JSON.parse(e.data);
+    streamLog('sl-info', `  ⏳ 步骤${step_id} ${description} [${agent_type}]`);
+  });
+
+  sse.addEventListener('step_done', e => {
+    const {step_id, success, message, elapsed} = JSON.parse(e.data);
+    const icon = success ? '✓' : '✗';
+    streamLog(success ? 'sl-ok' : 'sl-fail', `  ${icon} 步骤${step_id} ${message} (${elapsed.toFixed(2)}s)`);
+  });
+
+  sse.addEventListener('parallel_step_done', e => {
+    const {step_id, success, message, elapsed} = JSON.parse(e.data);
+    const icon = success ? '✓' : '✗';
+    streamLog(success ? 'sl-ok' : 'sl-fail', `    ${icon} [${step_id}] ${message} (${elapsed.toFixed(2)}s)`);
+  });
+
+  sse.addEventListener('step_error', e => {
+    const {step_id, error} = JSON.parse(e.data);
+    streamLog('sl-fail', `  ✗ 步骤${step_id} 失败：${error}`);
+  });
+
+  sse.addEventListener('hitl_required', e => {
+    const data = JSON.parse(e.data);
+    streamLog('sl-hitl', `  ⚠ HITL 审批请求 — ${data.prompt || ''}`);
+    showHITLModal(data);
+  });
+
+  sse.addEventListener('hitl_resolved', e => {
+    const {approved} = JSON.parse(e.data);
+    streamLog('sl-hitl', `  ${approved ? '✓ 已批准' : '✗ 已拒绝'}`);
+    closeHITLModal();
+  });
+
+  sse.addEventListener('done', e => {
+    const {success, summary} = JSON.parse(e.data);
+    sse.close();
+    thinkingEl.remove();
+    document.getElementById('send-btn').disabled = false;
+    renderFinalResult(success, summary);
+    streamLog('sl-ok', `✅ 执行完成 — ${summary.status_line}`);
+  });
+
+  sse.onerror = () => {
+    sse.close();
+    document.getElementById('send-btn').disabled = false;
+  };
+}
+
+function renderFinalResult(success, summary) {
+  const steps = summary.steps || [];
+  let html = `<b>${success ? '✅' : '❌'} 执行${success ? '成功' : '失败'}</b>　${esc(summary.status_line)}\n\n`;
+  steps.forEach(s => {
+    const icon = s.ok ? '<span class="ok">✓</span>' : '<span class="fail">✗</span>';
+    html += `<div class="step-row">${icon}<span>步骤${esc(s.step)}：${esc(s.msg)}</span></div>`;
+  });
+  appendMsg('assistant', html);
+}
+
+// ── HITL 弹窗 ─────────────────────────────────────────────────────
+function showHITLModal(data) {
+  _hitlTaskId = data.task_id;
+  document.getElementById('hitl-type-label').textContent =
+    data.type === 'reimbursement_approval' ? '报销审批请求' :
+    data.type === 'approval' ? `风控审批（${data.approver_required || ''}）` : '人工介入请求';
+
+  let info = '';
+  if (data.amount)   info += `<b>金额：</b>${Number(data.amount).toLocaleString()} 元\n`;
+  if (data.payee)    info += `<b>收款方：</b>${esc(data.payee)}\n`;
+  if (data.vendor)   info += `<b>供应商：</b>${esc(data.vendor)}\n`;
+  if (data.invoice_no) info += `<b>发票号：</b>${esc(data.invoice_no)}\n`;
+  if (data.category) info += `<b>费用类别：</b>${esc(data.category)}\n`;
+  if (data.purpose)  info += `<b>用途：</b>${esc(data.purpose)}\n`;
+  if (data.applicant) info += `<b>申请人：</b>${esc(data.applicant)}\n`;
+  if (data.level === 'manager') info += `<b>审批层级：</b>部门主管\n`;
+  if (data.level === 'cfo')     info += `<b>审批层级：</b>CFO\n`;
+  document.getElementById('hitl-info').innerHTML = info.replace(/\n/g, '<br>');
+
+  document.getElementById('hitl-overlay').classList.add('show');
+
+  // 倒计时
+  let remaining = 300;
+  clearInterval(_hitlTimer);
+  _hitlTimer = setInterval(() => {
+    remaining--;
+    document.getElementById('hitl-timer').textContent = `剩余 ${remaining}s 超时自动拒绝`;
+    if (remaining <= 0) { clearInterval(_hitlTimer); respondHITL(false); }
+  }, 1000);
+}
+
+function closeHITLModal() {
+  clearInterval(_hitlTimer);
+  document.getElementById('hitl-overlay').classList.remove('show');
+  _hitlTaskId = null;
+}
+
+async function respondHITL(approved) {
+  if (!_hitlTaskId) return;
+  const tid = _hitlTaskId;
+  closeHITLModal();
+  await fetch(`/hitl/${tid}/respond`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({approved}),
+  });
+  appendMsg('system', approved ? '✓ 已批准，流程继续执行' : '✗ 已拒绝，流程终止');
+}
+
+// ── 流程对比 ──────────────────────────────────────────────────────
+async function runCompare(wfType) {
+  const label = wfType === 'wire_transfer' ? '银行电汇' : '员工报销';
+  const el = appendMsg('system', `<span class="spinner"></span> 运行 ${label} 流程对比...`);
+  try {
+    const res = await fetch(`/workflow/${wfType}/compare`);
+    const d = await res.json();
+    el.remove();
+    if (wfType === 'wire_transfer') {
+      appendMsg('assistant',
+        `<b>⚡ 银行电汇流程对比（论文 Figure 5）</b>\n\n` +
+        `传统流程：${d.traditional_time_min} min　→　GBPA：${d.gbpa_time_min} min\n` +
+        `<span class="ok">处理时间 -${d.improvement_pct}%</span>　节点数 13→9 (-31%)\n` +
+        `新增风控检查点 +${d.risk_checkpoints}　并行组 +${d.parallel_groups}`);
+    } else {
+      appendMsg('assistant',
+        `<b>📊 员工报销流程对比（论文 Table 3）</b>\n\n` +
+        `处理时间：2.5天　→　4.25小时  <span class="ok">-${d.time_improvement_pct}%</span>\n` +
+        `错误率：${d.traditional_error_rate_pct}%　→　${d.gbpa_error_rate_pct}%  <span class="ok">-${d.error_improvement_pct}%</span>\n` +
+        `人工干预节点：5个 → 1个（HITL）`);
+    }
+  } catch(e) {
+    el.remove();
+    appendMsg('error', '❌ 对比失败：' + esc(e.message));
+  }
+}
+
+// ── 设置页 ────────────────────────────────────────────────────────
+async function loadSettings() {
+  const res = await fetch('/settings');
+  const s = await res.json();
+  document.getElementById('s-auto').value    = s.auto_approve_max || 10000;
+  document.getElementById('s-manager').value = s.manager_approve_max || 100000;
+  document.getElementById('s-reimb').value   = s.reimbursement_hitl_threshold || 5000;
+  document.getElementById('s-limit').value   = s.single_transfer_limit || 5000000;
+  document.getElementById('s-timeout').value = s.hitl_timeout_seconds || 300;
+  document.getElementById('s-aml').checked        = s.aml_enabled !== false;
+  document.getElementById('s-compliance').checked = s.compliance_enabled !== false;
+  renderSettingsPreview(s);
+  loadBlacklist();
+}
+
+function renderSettingsPreview(s) {
+  const auto = Number(s.auto_approve_max || 10000);
+  const mgr  = Number(s.manager_approve_max || 100000);
+  document.getElementById('settings-preview').innerHTML = `
+    <span style="color:#5ccf8a">●</span> &lt; ${auto.toLocaleString()} 元：系统自动批准<br>
+    <span style="color:#f0c060">●</span> ${auto.toLocaleString()} ~ ${mgr.toLocaleString()} 元：需要<b>主管审批</b><br>
+    <span style="color:#ff7070">●</span> &gt; ${mgr.toLocaleString()} 元：需要 <b>CFO 审批</b><br>
+    <span style="color:#8ab4f8">●</span> 报销 &gt; ${Number(s.reimbursement_hitl_threshold||5000).toLocaleString()} 元：HITL<br>
+    <span style="color:#8ab4f8">●</span> 单笔上限：${Number(s.single_transfer_limit||5000000).toLocaleString()} 元<br>
+    <span style="color:#8ab4f8">●</span> HITL 超时：${s.hitl_timeout_seconds||300}s
+  `;
+}
+
+async function saveSettings() {
+  const body = {
+    auto_approve_max:              Number(document.getElementById('s-auto').value),
+    manager_approve_max:           Number(document.getElementById('s-manager').value),
+    reimbursement_hitl_threshold:  Number(document.getElementById('s-reimb').value),
+    single_transfer_limit:         Number(document.getElementById('s-limit').value),
+    hitl_timeout_seconds:          Number(document.getElementById('s-timeout').value),
+    aml_enabled:        document.getElementById('s-aml').checked,
+    compliance_enabled: document.getElementById('s-compliance').checked,
+  };
+  const res = await fetch('/settings', {method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const saved = await res.json();
+  renderSettingsPreview(saved);
+  const msg = document.getElementById('settings-msg');
+  msg.textContent = '✓ 已保存';
+  setTimeout(() => msg.textContent = '', 2000);
+}
+
+async function loadBlacklist() {
+  const res = await fetch('/blacklist');
+  const {blacklist} = await res.json();
+  const tbody = document.querySelector('#blacklist-tbl tbody');
+  tbody.innerHTML = blacklist.map(b => `
+    <tr>
+      <td>${esc(b.name)}</td>
+      <td><span style="color:#8a9bb5">${esc(b.entity_type||'')}</span></td>
+      <td style="color:#9a8aaa">${esc(b.reason||'')}</td>
+      <td><button class="btn-danger" onclick="deleteBlacklist(${b.id})">删除</button></td>
+    </tr>`).join('');
+}
+
+async function addBlacklist() {
+  const name   = document.getElementById('bl-name').value.trim();
+  const type   = document.getElementById('bl-type').value.trim() || 'company';
+  const reason = document.getElementById('bl-reason').value.trim();
+  if (!name) return;
+  await fetch('/blacklist', {method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({name,entity_type:type,reason})});
+  document.getElementById('bl-name').value = '';
+  document.getElementById('bl-reason').value = '';
+  loadBlacklist();
+}
+
+async function deleteBlacklist(id) {
+  await fetch(`/blacklist/${id}`, {method:'DELETE'});
+  loadBlacklist();
+}
+
+// ── 历史页 ────────────────────────────────────────────────────────
+async function loadHistory() {
+  const res = await fetch('/history');
+  const {history} = await res.json();
+  const tbody = document.getElementById('history-tbody');
+  if (!history.length) {
+    tbody.innerHTML = '<tr><td colspan="7" style="color:#4a5a7a;text-align:center;padding:20px">暂无执行记录</td></tr>';
+    return;
+  }
+  tbody.innerHTML = history.map(h => {
+    const dt = h.created_at ? h.created_at.slice(0,19).replace('T',' ') : '';
+    const ok = h.success ? '<span class="badge-ok">成功</span>' : '<span class="badge-fail">失败</span>';
+    return `<tr>
+      <td style="color:#6a7b95">${esc(dt)}</td>
+      <td style="font-family:monospace;color:#4a6fa5">${esc(h.task_id)}</td>
+      <td><span class="badge-wf">${esc(h.workflow_type||'unknown')}</span></td>
+      <td style="color:#8a9bb5">${h.steps_ok||0}/${h.steps_total||0}</td>
+      <td style="color:#8a9bb5">${(h.duration_s||0).toFixed(1)}s</td>
+      <td>${ok}</td>
+      <td style="color:#7a8baa;font-size:.75rem">${esc(h.summary||'')}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ── ERP 数据页 ────────────────────────────────────────────────────
+async function loadERP() {
+  const [accRes, budRes] = await Promise.all([
+    fetch('/erp/accounts'), fetch('/erp/budgets')
+  ]);
+  const {accounts} = await accRes.json();
+  const {budgets}  = await budRes.json();
+
+  document.querySelector('#accounts-tbl tbody').innerHTML = accounts.map(a =>
+    `<tr>
+      <td>${esc(a.name)}</td>
+      <td style="font-family:monospace;color:#4a6fa5">${esc(a.account_no)}</td>
+      <td style="color:${a.balance>0?'#5ccf8a':'#8a9bb5'}">${Number(a.balance).toLocaleString()}</td>
+      <td style="color:#6a7b95">${esc(a.bank_code||'')}</td>
+      <td style="color:#6a7b95">${esc(a.account_type||'')}</td>
+    </tr>`).join('');
+
+  document.querySelector('#budgets-tbl tbody').innerHTML = budgets.map(b => {
+    const pct = b.allocated > 0 ? Math.round(b.used / b.allocated * 100) : 0;
+    const color = pct > 80 ? '#ff7070' : pct > 60 ? '#f0c060' : '#5ccf8a';
+    return `<tr>
+      <td>${esc(b.department)}</td>
+      <td style="color:#8a9bb5">${Number(b.allocated).toLocaleString()}</td>
+      <td style="color:#f0c060">${Number(b.used).toLocaleString()}</td>
+      <td style="color:#5ccf8a">${Number(b.remaining).toLocaleString()}</td>
+      <td style="min-width:100px">
+        <div style="font-size:.72rem;color:${color};margin-bottom:2px">${pct}%</div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${pct}%;background:${color}"></div></div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+// 初始化
+loadSettings();
+</script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+# 环境变量（含 API 密钥，绝对不提交）
+.env
+
+# 数据库文件
+*.db
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+
+# 虚拟环境
+venv/
+.venv/
+env/
+
+# 设置文件（本地个性化配置）
+settings.json
+
+# IDE
+.vscode/
+.idea/
+
+# Windows
+Thumbs.db
+desktop.ini
